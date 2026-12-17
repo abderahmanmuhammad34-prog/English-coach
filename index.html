@@ -199,24 +199,71 @@ const IV=[1,3,7,16,35];
 function grade(en,score){const i=S.srs.find(x=>x.en===en);if(!i)return;if(score>=70){i.iv++;if(i.iv>=IV.length){S.srs=S.srs.filter(x=>x!==i);S.mastered++;return}}else i.iv=0;i.due=plus(IV[i.iv])}
 
 /* ---------- audio ---------- */
-let voices=[];const loadV=()=>{voices=window.speechSynthesis?speechSynthesis.getVoices():[]};loadV();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=loadV;
-function speak(text,lang="en",rate){return new Promise(res=>{
- if(!window.speechSynthesis)return res(false);hushed();mode("playback");const bz=speechSynthesis.speaking||speechSynthesis.pending;if(bz)speechSynthesis.cancel();if(!voices.length)loadV();
- const u=new SpeechSynthesisUtterance(text);u.lang=lang==="ar"?"ar-SA":"en-US";
- const pick=voices.filter(v=>v.lang.replace("_","-").startsWith(lang));u.voice=pick.find(v=>/premium|enhanced|siri/i.test(v.name+v.voiceURI))||pick.find(v=>v.lang.replace("_","-")===u.lang)||pick[0]||null;
- u.rate=rate||(S.diff.listening<40?.9:1);let done=false;let began=false;const fin=ok=>{if(!done){done=true;clearTimeout(t);clearTimeout(t2);res(ok)}};const t2=setTimeout(()=>{if(!began&&!speechSynthesis.speaking)fin(false)},5000);u.onstart=()=>{began=true};
- const t=setTimeout(()=>fin(false),4000+text.length*130);u.onend=()=>fin(true);u.onerror=()=>fin(false);window.__u=u;const go=()=>{if(speechSynthesis.paused)speechSynthesis.resume();speechSynthesis.speak(u)};bz?setTimeout(go,120):go()})}
 const mode=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}};
-let player=null;
-function hushed(){if(player){const q=player;player=null;q.onended=q.onerror=q.ontimeupdate=null;q.pause()}}
-function playClip(src,tick){return new Promise(res=>{hushed();mode("playback");const a=player=new Audio(src);a.setAttribute("playsinline","");a.ontimeupdate=()=>tick&&tick(a.currentTime,a.duration||0);a.onended=()=>res(true);a.onerror=()=>res(false);const r=a.play();if(r)r.catch(()=>res(false))})}
+const el=new Audio();el.setAttribute("playsinline","");el.preload="auto";let unlocked=false;
+const wavURL=(f,rate)=>{const n=f.length,v=new DataView(new ArrayBuffer(44+n*2)),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,f[i]))*32767,true);return URL.createObjectURL(new Blob([v.buffer],{type:"audio/wav"}))};
+const SILENT=wavURL(new Float32Array(2205),22050);
+function speakUnlock(){if(unlocked)return;mode("playback");el.src=SILENT;const r=el.play();if(r)r.then(()=>{unlocked=true}).catch(()=>{})}
+document.addEventListener("click",()=>{if(!live)speakUnlock()},true);
+function hushed(){el.onended=el.onerror=el.ontimeupdate=null;try{el.pause()}catch(e){}}
+let playErr="";
+function playClip(src,tick){return new Promise(res=>{hushed();mode("playback");el.src=src;el.ontimeupdate=()=>tick&&tick(el.currentTime,el.duration||0);el.onended=()=>{unlocked=true;res(true)};el.onerror=()=>{playErr="media "+(el.error&&el.error.code);res(false)};const r=el.play();if(r)r.catch(e=>{if(e.name==="AbortError")return;playErr=e.name;res(false)})})}
+
+/* English voice that runs inside the page: Piper "kristin" (public-domain data), downloaded once then cached */
+const PID={" ": 3, "!": 4, "\"": 150, "#": 149, "$": 2, "'": 5, "(": 6, ")": 7, ",": 8, "-": 9, ".": 10, "0": 130, "1": 131, "2": 132, "3": 133, "4": 134, "5": 135, "6": 136, "7": 137, "8": 138, "9": 139, ":": 11, ";": 12, "?": 13, "X": 156, "^": 1, "_": 0, "a": 14, "b": 15, "c": 16, "d": 17, "e": 18, "f": 19, "g": 154, "h": 20, "i": 21, "j": 22, "k": 23, "l": 24, "m": 25, "n": 26, "o": 27, "p": 28, "q": 29, "r": 30, "s": 31, "t": 32, "u": 33, "v": 34, "w": 35, "x": 36, "y": 37, "z": 38, "æ": 39, "ç": 40, "ð": 41, "ø": 42, "ħ": 43, "ŋ": 44, "œ": 45, "ǀ": 46, "ǁ": 47, "ǂ": 48, "ǃ": 49, "ɐ": 50, "ɑ": 51, "ɒ": 52, "ɓ": 53, "ɔ": 54, "ɕ": 55, "ɖ": 56, "ɗ": 57, "ɘ": 58, "ə": 59, "ɚ": 60, "ɛ": 61, "ɜ": 62, "ɞ": 63, "ɟ": 64, "ɠ": 65, "ɡ": 66, "ɢ": 67, "ɣ": 68, "ɤ": 69, "ɥ": 70, "ɦ": 71, "ɧ": 72, "ɨ": 73, "ɪ": 74, "ɫ": 75, "ɬ": 76, "ɭ": 77, "ɮ": 78, "ɯ": 79, "ɰ": 80, "ɱ": 81, "ɲ": 82, "ɳ": 83, "ɴ": 84, "ɵ": 85, "ɶ": 86, "ɸ": 87, "ɹ": 88, "ɺ": 89, "ɻ": 90, "ɽ": 91, "ɾ": 92, "ʀ": 93, "ʁ": 94, "ʂ": 95, "ʃ": 96, "ʄ": 97, "ʈ": 98, "ʉ": 99, "ʊ": 100, "ʋ": 101, "ʌ": 102, "ʍ": 103, "ʎ": 104, "ʏ": 105, "ʐ": 106, "ʑ": 107, "ʒ": 108, "ʔ": 109, "ʕ": 110, "ʘ": 111, "ʙ": 112, "ʛ": 113, "ʜ": 114, "ʝ": 115, "ʟ": 116, "ʡ": 117, "ʢ": 118, "ʦ": 155, "ʰ": 145, "ʲ": 119, "ˈ": 120, "ˌ": 121, "ː": 122, "ˑ": 123, "˞": 124, "ˤ": 146, "̃": 141, "̧": 140, "̩": 144, "̪": 142, "̯": 143, "̺": 152, "̻": 153, "β": 125, "ε": 147, "θ": 126, "χ": 127, "ᵻ": 128, "↑": 151, "↓": 148, "ⱱ": 129};
+const VURL="https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/kristin/medium/en_US-kristin-medium.onnx",VSIZE=63531507,CDN="https://cdn.jsdelivr.net/npm/";
+const vox={state:"idle",pct:0,err:"",p:null};
+const voxText=()=>vox.state==="load"?(vox.pct<100?"بنزّل الصوت لأول مرة: "+vox.pct+"%":"بنجهّز الصوت"):vox.state==="fail"?"الصوت منزلش":"";
+const voxNote=()=>{document.querySelectorAll("[data-vox]").forEach(e=>{e.textContent=voxText()})};
+async function voiceFile(){
+ let c=null;try{c=await caches.open("coach-voice-1");const h=await c.match(VURL);if(h){const b=await h.arrayBuffer();if(b.byteLength===VSIZE){vox.pct=100;voxNote();return b}await c.delete(VURL)}}catch(e){}
+ const r=await fetch(VURL);if(!r.ok)throw new Error("download "+r.status);
+ const out=new Uint8Array(VSIZE);let n=0;const rd=r.body.getReader();
+ for(;;){const{done,value}=await rd.read();if(done)break;if(n+value.length>VSIZE)throw new Error("size");out.set(value,n);n+=value.length;const q=Math.min(99,Math.floor(n/VSIZE*100));if(q!==vox.pct){vox.pct=q;voxNote()}}
+ if(n!==VSIZE)throw new Error("incomplete");vox.pct=100;voxNote();
+ try{if(c)await c.put(VURL,new Response(out,{headers:{"Content-Type":"application/octet-stream"}}))}catch(e){}
+ return out.buffer}
+const ORT=CDN+"onnxruntime-web@1.20.1/dist/";
+const WK=`importScripts("${ORT}ort.wasm.min.js");ort.env.wasm.wasmPaths="${ORT}";ort.env.wasm.numThreads=1;let s;
+onmessage=async e=>{const d=e.data;try{if(d.model){s=await ort.InferenceSession.create(new Uint8Array(d.model),{executionProviders:["wasm"]});postMessage({id:d.id,ok:1});return}
+const T=ort.Tensor,o=await s.run({input:new T("int64",BigInt64Array.from(d.ids.map(BigInt)),[1,d.ids.length]),input_lengths:new T("int64",BigInt64Array.from([BigInt(d.ids.length)]),[1]),scales:new T("float32",Float32Array.from([.6,d.len,.7]),[3])});
+const a=Float32Array.from(o[s.outputNames[0]].data);postMessage({id:d.id,a},[a.buffer])}catch(x){postMessage({id:d.id,err:String(x&&x.message||x)})}}`;
+let wk,wid=0;const wait={};
+const call=(m,tr)=>new Promise((res,rej)=>{const id=++wid;wait[id]=o=>o.err?rej(new Error(o.err)):res(o);wk.postMessage(Object.assign({id},m),tr||[])});
+let phon;
+function voice(){
+ if(vox.p)return vox.p;vox.state="load";vox.err="";
+ const p=vox.p=(async()=>{
+  const [ph,model]=await Promise.all([import(CDN+"phonemizer@1.2.1/dist/phonemizer.js"),voiceFile()]);phon=ph.phonemize;
+  wk=new Worker(URL.createObjectURL(new Blob([WK],{type:"text/javascript"})));wk.onmessage=e=>{const f=wait[e.data.id];delete wait[e.data.id];if(f)f(e.data)};wk.onerror=e=>{Object.keys(wait).forEach(k=>{wait[k]({err:"worker "+(e.message||"")});delete wait[k]})};
+  await call({model},[model]);vox.state="ok";voxNote()})();
+ p.catch(e=>{vox.state="fail";vox.err=String(e&&e.message||e).slice(0,120);vox.p=null;voxNote()});return p}
+const made=new Map();let chain=Promise.resolve();
+const keyOf=(t,r)=>r+"|"+t,rateOf=r=>r||(S.diff.listening<40?.9:1);
+function prep(text,rate){
+ rate=rateOf(rate);const k=keyOf(text,rate);if(made.has(k))return made.get(k).p;const it={url:null};
+ it.p=voice().then(()=>{const q=chain.then(async()=>{
+   const ids=[PID["^"],PID["_"]];
+   for(const part of text.replace(/[“”"()]/g," ").replace(/[’]/g,"'").match(/[^.,;:!?—]+[.,;:!?—]*/g)||[text]){
+    const m=part.match(/^([^.,;:!?—]*)([.,;:!?—]?)/),ph=(await phon(m[1].trim()||" ","en-us")).join(" ");
+    for(const c of (ph+(m[2]==="—"?",":m[2])+" ").normalize("NFD")){const n=PID[c];if(n!=null)ids.push(n,PID["_"])}}
+   ids.push(PID["$"]);const o=await call({ids,len:1/rate});let mx=.01;for(const x of o.a)if(Math.abs(x)>mx)mx=Math.abs(x);const g=.92/mx,pad=2205,f=new Float32Array(o.a.length+pad*2);for(let i=0;i<o.a.length;i++)f[i+pad]=o.a[i]*g;it.url=wavURL(f,22050);return it.url});chain=q.catch(()=>{});return q});
+ made.set(k,it);it.p.catch(e=>{made.delete(k);playErr="voice "+String(e&&e.message||e).slice(0,90)});
+ if(made.size>40){const[o,v]=made.entries().next().value;made.delete(o);if(v.url)URL.revokeObjectURL(v.url)}
+ return it.p}
+/* if the sound is ready, play inside the tap itself */
+function speak(text,lang="en",rate){
+ if(lang!=="en")return Promise.resolve(false);text=String(text);playErr="";
+ const it=made.get(keyOf(text,rateOf(rate)));if(it&&it.url)return playClip(it.url);
+ const n=screen;return prep(text,rate).then(u=>screen===n&&!live?playClip(u):false,()=>false)}
+const why=()=>vox.state==="fail"?"الصوت منزلش. اتأكد من النت واضغط تاني. ("+vox.err+")":"الصوت جاهز، اضغط تاني."+(playErr?" ("+playErr+")":"");
 let live=null;
 async function recStart(){
  if(!navigator.mediaDevices||!window.MediaRecorder)throw new Oops("المتصفح ده مش بيدعم التسجيل. افتح التطبيق من Safari برابط https.");
  hushed();mode("play-and-record");let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){throw new Oops("المايك مقفول. من إعدادات الآيفون اسمح لـ Safari باستخدام الميكروفون، وجرّب تاني.")}
  mode("play-and-record");const r=new MediaRecorder(st),ch=[];r.ondataavailable=e=>e.data.size&&ch.push(e.data);r.start();live={r,st,ch};
 }
-function recKill(){hushed();if(live){try{live.r.stop()}catch(e){}live.st.getTracks().forEach(t=>t.stop());live=null}if(window.speechSynthesis)speechSynthesis.cancel()}
+function recKill(){hushed();if(live){try{live.r.stop()}catch(e){}live.st.getTracks().forEach(t=>t.stop());live=null}}
 async function recStop(){
  const l=live;live=null;if(!l)throw new Oops("التسجيل وقف. سجّل تاني.");
  await new Promise(res=>{if(l.r.state==="inactive")return res();l.r.onstop=res;l.r.stop()});l.st.getTracks().forEach(t=>t.stop());
@@ -249,7 +296,7 @@ async function stopReminders(){for(const id of S.remind.ids){try{await fetch(NT+
 
 /* ---------- UI helpers ---------- */
 let screen=0;
-function draw(html){screen++;recKill();app.innerHTML=html;window.scrollTo(0,0);return screen}
+function draw(html){screen++;recKill();app.innerHTML=html;voxNote();window.scrollTo(0,0);return screen}
 const on=(sel,f)=>{const e=$(sel);if(e)e.onclick=f};
 const busy=t=>{const n=draw(`<div class="card"><h2>${esc(t)}</h2><p id="sg"></p><p class="mut" id="el">لحظة واحدة.</p></div>`),t0=Date.now(),k=setInterval(()=>{if(screen!==n)return clearInterval(k);$("#el").textContent=Math.round((Date.now()-t0)/1000)+" ثانية. خلي التطبيق مفتوح قدامك."},1000);return n};
 async function work(label,fn,then,back){const n=busy(label);try{const o=await fn();if(screen===n)then(o)}catch(e){if(screen!==n)return;const m=e instanceof Oops?e.message:"حصل خطأ غير متوقع. جرّب تاني.";if(!(e instanceof Oops))console.error(e);
@@ -266,7 +313,7 @@ function home(){
  ${S.coach?`<p class="mut">${esc(S.coach)}</p>`:""}
  ${done?"":s?`<div class="card"><p>وقفت عند: <b>${esc(STEP[s.steps[s.i]]||"")}</b></p><button class="main" id="go">كمّل الجلسة</button></div>`:
  `<div class="card"><h2>طاقتك إيه دلوقتي؟</h2><div class="row" id="mood"><button data-m="tired">مرهق</button><button data-m="normal" class="on">عادي</button><button data-m="energetic">فايق</button></div><p class="mut" id="len" style="margin-top:10px"></p><button class="main" id="go">ابدأ الجلسة</button></div>`}
- <div class="card"><div class="stats"><div><b>${st}</b><span>أيام ورا بعض</span></div><div><b dir="ltr">${lat}</b><span>ثانية لبداية ردك</span></div><div><b>${due().length}</b><span>للمراجعة</span></div></div></div>
+ <p class="mut" data-vox></p><div class="card"><div class="stats"><div><b>${st}</b><span>أيام ورا بعض</span></div><div><b dir="ltr">${lat}</b><span>ثانية لبداية ردك</span></div><div><b>${due().length}</b><span>للمراجعة</span></div></div></div>
  <div class="card"><h2>مستواك التقديري: ${esc(S.level.overall)}</h2><p class="mut">صعوبة التمارين: كلام ${cefr(S.diff.speaking)}، سماع ${cefr(S.diff.listening)}، كتابة ${cefr(S.diff.writing)}، ترجمة ${cefr(S.diff.interp)}</p>${oldTest?`<p>${S.level.v!==3?"النتيجة دي من اختبار قديم مقاسش كل حاجة. عيده قبل ما تبدأ.":"عدّى شهر على آخر اختبار."}</p>`:""}<button class="full" id="test">${oldTest?"اعمل الاختبار الجديد":"إعادة اختبار المستوى"}</button></div>
  ${e.length?`<div class="card"><h2>بنشتغل على</h2><ul>${e.map(([t,x])=>`<li>${esc(TAGS[t])}${x.ex[0]&&x.ex[0].right?`<div class="en">${esc(x.ex[0].right)}</div>`:""}</li>`).join("")}</ul></div>`:""}
  <div class="card"><h2>ليك مزاج لزيادة؟</h2><p class="mut">تمرين واحد بس، في أي وقت.</p><div class="row">${["talk","quick","pron","interp","input","write"].map(k=>`<button data-x="${k}">${STEP[k]}</button>`).join("")}</div></div>`);
@@ -276,7 +323,6 @@ function home(){
  on("#go",()=>{speakUnlock();s?runStep():begin(mood)});
  app.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{speakUnlock();extra(b.dataset.x)});
 }
-function speakUnlock(){if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}}
 
 /* ---------- session ---------- */
 function begin(mood){
@@ -307,12 +353,12 @@ function batch(title,kind,items,opt,done,pct){
  const out=[];let i=0;
  const next=()=>{
   if(i>=items.length)return work("بسمع إجاباتك وبحللها",()=>judge(kind,out),o=>result(title,kind,items,out,o,done,pct));
-  const it=items[i],hidden=it.say&&opt.hide&&!S.quiet;
+  const it=items[i];if(it.say&&!S.quiet){voxNote();prep(it.say).catch(()=>{});if(items[i+1]&&items[i+1].say)setTimeout(()=>prep(items[i+1].say).catch(()=>{}),50)}const hidden=it.say&&opt.hide&&!S.quiet;
   const my=draw(head(title,pct)+`<p class="mut">${i+1} من ${items.length}</p><div class="card">${it.hint?`<p>${esc(it.hint)}</p>`:""}<div id="txt" class="${it.lang==="ar"?"":"en"}" ${hidden?"hidden":""}>${esc(it.show||it.say)}</div>${hidden?`<p class="mut" id="hid">اسمع، وبعدين اتكلم.</p>`:""}</div>
   ${it.say&&!S.quiet?`<button class="full" id="hear" style="margin:0 0 10px">${opt.auto?"اسمع وابدأ":"اسمع"}</button>`:""}
-  <button class="${opt.auto&&!S.quiet?"":"main"} full" id="rec" ${opt.auto&&!S.quiet?"hidden":""}>سجّل</button><p id="st" class="mut" style="margin-top:10px" role="status"></p>${hidden?`<button class="full" id="show">ورّيني النص</button>`:""}<button class="full" id="skip">مش عارف، عدّي</button>`);
+  <button class="${opt.auto&&it.say&&!S.quiet?"":"main"} full" id="rec" ${opt.auto&&it.say&&!S.quiet?"hidden":""}>سجّل</button><p class="mut" data-vox style="margin-top:8px"></p><p id="st" class="mut" style="margin-top:10px" role="status"></p>${hidden?`<button class="full" id="show">ورّيني النص</button>`:""}<button class="full" id="skip">مش عارف، عدّي</button>`);
   let state=0,tick,t0;const btn=$("#rec"),st=$("#st"),max=opt.max||30;
-  const start=async()=>{if(state)return;state=1;if(window.speechSynthesis)speechSynthesis.cancel();btn.hidden=false;btn.disabled=true;
+  const start=async()=>{if(state)return;state=1;hushed();btn.hidden=false;btn.disabled=true;
    try{await recStart()}catch(e){if(screen!==my)return;state=0;btn.disabled=false;st.textContent=e.message;return}
    if(screen!==my)return recKill();t0=Date.now();state=2;btn.disabled=false;btn.className="rec full";btn.textContent="اتكلم دلوقتي. اضغط لما تخلص";const h=$("#hear");if(h)h.disabled=true;
    tick=setInterval(()=>{if(screen!==my)return clearInterval(tick);const s=(Date.now()-t0)/1000;st.textContent=Math.floor(s)+" / "+max+" ثانية";if(s>=max)stop()},250)};
@@ -320,7 +366,7 @@ function batch(title,kind,items,opt,done,pct){
     if(c.onset==null){state=0;btn.disabled=false;btn.className="main full";btn.textContent="سجّل تاني";const h=$("#hear");if(h)h.disabled=false;st.textContent="مسمعتش صوت. قرّب من المايك وجرّب تاني.";return}
     out.push({target:it.target,wav:c.wav,onset:c.onset});if(opt.lat){S.lat.push(+c.onset.toFixed(2));S.lat=S.lat.slice(-60);save()}i++;next()}catch(e){if(screen!==my)return;state=0;btn.disabled=false;btn.className="main full";btn.textContent="سجّل تاني";st.textContent=e.message||"سجّل تاني."}};
   btn.onclick=()=>state===2?stop():start();
-  on("#hear",async()=>{if(state)return;$("#hear").disabled=true;const ok=await speak(it.say,it.lang||"en");if(screen!==my||state)return;$("#hear").disabled=false;if(!ok){const t=$("#txt");if(t)t.hidden=false}if(opt.auto)start()});
+  on("#hear",async()=>{if(state)return;$("#hear").disabled=true;if(!(made.get(keyOf(it.say,rateOf()))||{}).url)st.textContent="بنجهّز الصوت، ثواني.";const ok=await speak(it.say);if(screen!==my||state)return;$("#hear").disabled=false;st.textContent=ok?"":why();if(!ok){if(vox.state==="fail"){$("#txt").hidden=false;btn.hidden=false}return}if(opt.auto)start()});
   on("#show",()=>{$("#txt").hidden=false;$("#show").hidden=true;const x=$("#hid");if(x)x.hidden=true});
   on("#skip",()=>{clearInterval(tick);out.push({target:it.target,text:"(skipped, no answer)",skip:true});i++;next()});on("#exit",home);
  };next();
@@ -341,28 +387,29 @@ const steps={
  review(p,n,done,pct){const d=due().slice(0,n.items+1);if(!d.length)return done(null);batch("مراجعة","review",d.map(c=>({en:c.en,target:c.en,show:c.en,hint:`قول جملة جديدة من عندك فيها التعبير ده. معناه: ${c.ar}`})),{max:20},done,pct)},
  pron(p,n,done,pct){batch("النطق","pron",p.pron.slice(0,6).map(x=>({target:String(x.text),show:x.text,say:String(x.text),hint:x.focus_ar})),{max:20},done,pct)},
  quick(p,n,done,pct){batch("سرعة الرد","quick",p.quick.slice(0,7).map(x=>({target:String(x.text),say:String(x.text),hint:"رد فورًا، حتى لو الجملة مش كاملة."})),{hide:true,auto:true,max:25,lat:true},done,pct)},
- interp(p,n,done,pct){batch("تمهيد الترجمة","interp",p.interp.slice(0,6).map(x=>{const a=x.dir==="ar-en";return{target:`${a?"Arabic to English":"English to Arabic"}: ${x.text}`,say:String(x.text),lang:a?"ar":"en",hint:a?"اسمع العربي كله، وبعدين قوله بالإنجليزي.":"اسمع الإنجليزي كله، وبعدين قوله بالعربي."}}),{hide:true,max:40},done,pct)},
+ interp(p,n,done,pct){batch("تمهيد الترجمة","interp",p.interp.slice(0,6).map(x=>{const a=x.dir==="ar-en";return{target:`${a?"Arabic to English":"English to Arabic"}: ${x.text}`,show:x.text,say:a?null:String(x.text),lang:a?"ar":"en",hint:a?"اقرا العربي مرة، وبعدين قوله بالإنجليزي.":"اسمع الإنجليزي كله، وبعدين قوله بالعربي."}}),{hide:true,max:40},done,pct)},
  input(p,n,done,pct){
   const a=p.input,qs=arr(a.questions).filter(q=>arr(q.options).length>1&&q.options[+q.answer]!=null).slice(0,3);let i=0,ok=0;
-  const my=draw(head("سماع وفهم",pct)+`<div class="card"><h2 class="en">${esc(a.title)}</h2><div class="en" id="txt" ${S.quiet?"":"hidden"}>${esc(a.text)}</div>${S.quiet?"":`<p class="mut">اسمع مرة أو اتنين قبل ما تشوف النص.</p>`}</div>${S.quiet?"":`<button class="full" id="hear">اسمع</button><button class="full" id="slow">اسمع أبطأ</button><button class="full" id="show">ورّيني النص</button>`}<button class="main full" id="q">الأسئلة</button>`);
-  const say=async r=>{for(const s of String(a.text).match(/[^.!?]+[.!?]*/g)||[]){if(screen!==my||say.id!==r)return;await speak(s.trim(),"en",r.rate)}};
+  const my=draw(head("سماع وفهم",pct)+`<div class="card"><h2 class="en">${esc(a.title)}</h2><div class="en" id="txt" ${S.quiet?"":"hidden"}>${esc(a.text)}</div>${S.quiet?"":`<p class="mut">اسمع مرة أو اتنين قبل ما تشوف النص.</p>`}</div>${S.quiet?"":`<button class="full" id="hear">اسمع</button><button class="full" id="slow">اسمع أبطأ</button><button class="full" id="show">ورّيني النص</button><p class="mut" data-vox style="margin-top:8px"></p><p class="mut" id="vs" role="status"></p>`}<button class="main full" id="q">الأسئلة</button>`);
+  const ss=(String(a.text).match(/[^.!?]+[.!?]*/g)||[]).map(x=>x.trim()).filter(Boolean),note=t=>{const e=$("#vs");if(e)e.textContent=t};if(!S.quiet&&ss[0])prep(ss[0]).catch(()=>{});
+  const say=async r=>{for(let j=0;j<ss.length;j++){if(screen!==my||say.id!==r)return;if(ss[j+1])prep(ss[j+1],r.rate).catch(()=>{});note("جملة "+(j+1)+" من "+ss.length);const ok=await speak(ss[j],"en",r.rate);if(screen!==my||say.id!==r)return;if(!ok){note(why());return}}note("خلصت. تقدر تسمعها تاني.")};
   const play=rate=>{const r={rate};say.id=r;say(r)};on("#hear",()=>play());on("#slow",()=>play(.75));on("#show",()=>{$("#txt").hidden=false;$("#show").hidden=true});on("#exit",home);
   const q=()=>{if(i>=qs.length)return chunks();const x=qs[i];draw(head("سماع وفهم",pct)+`<p class="mut">سؤال ${i+1} من ${qs.length}</p><div class="card"><p class="en">${esc(x.q)}</p>${x.options.map((o,k)=>`<button class="opt en" data-k="${k}">${esc(o)}</button>`).join("")}<div id="why"></div></div>`);on("#exit",home);
    app.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const k=+b.dataset.k,c=+x.answer;if(k===c)ok++;app.querySelectorAll("[data-k]").forEach(z=>{z.disabled=true;if(+z.dataset.k===c)z.classList.add("on")});$("#why").innerHTML=`<p class="${k===c?"good":"bad"}">${k===c?"صح":"الإجابة الصح هي المعلّمة"}</p><p>${esc(x.why_ar)}</p><button class="main" id="n">التالي</button>`;on("#n",()=>{i++;q()})})};
   const chunks=()=>{const cs=arr(a.chunks).slice(0,4),s=qs.length?ok/qs.length*100:null;if(s!=null)bump("listening",s);cs.forEach(addChunk);save();
    draw(head("تعبيرات جديدة",pct)+`<div class="card"><ul>${cs.map(c=>`<li><b class="en" style="display:block">${esc(c.en)}</b>${esc(c.ar)}<div class="en mut">${esc(c.ex)}</div></li>`).join("")}</ul><p class="mut">هتراجعهم من بكرة.</p></div><button class="main" id="n">كمّل</button>`);on("#n",()=>done(s));on("#exit",home)};
-  on("#q",()=>{say.id=null;q()});
+  on("#q",()=>{say.id=null;hushed();q()});
  },
  talk(p,n,done,pct){
   const t=p.talk,log=[{who:"coach",t:String(t.opening)}];let turns=0,fix=null,first=true;
   const turn=()=>{
    const my=draw(head("محادثة",pct)+`<div class="card"><p><b>${esc(t.scene_ar)}</b></p><p class="mut">هدفك: ${esc(t.goal_ar)}</p></div>${log.slice(-4).map(m=>`<div class="msg en ${m.who==="me"?"me":""}">${esc(m.t)}</div>`).join("")}${fix&&fix.right?`<p class="mut">الأفضل تقول: <span class="good en" style="display:block">${esc(fix.right)}</span></p>`:""}
    <p class="mut">${turns} من ${n.turns}</p><button class="main" id="rec">رد</button><p id="st" class="mut" role="status"></p>${S.quiet?"":`<button class="full" id="hear">اسمع تاني</button>`}${turns>=2?`<button class="full" id="end">كفاية كده، قيّمني</button>`:""}`);
-   const last=log[log.length-1].t;let state=0,tick;const b=$("#rec"),st=$("#st");if(!S.quiet)speak(last);on("#hear",()=>speak(last));on("#end",end);on("#exit",home);
+   const last=log[log.length-1].t;let state=0,tick;const b=$("#rec"),st=$("#st");const hs=async()=>{if(!(made.get(keyOf(last,rateOf()))||{}).url)st.textContent="بنجهّز الصوت، ثواني.";const ok=await speak(last);if(screen===my&&!state)st.textContent=ok?"":why()};if(!S.quiet)hs();on("#hear",hs);on("#end",end);on("#exit",home);
    const stop=async()=>{if(state!==2)return;state=3;clearInterval(tick);b.disabled=true;let c;try{c=await recStop()}catch(e){if(screen!==my)return;state=0;b.disabled=false;b.className="main";b.textContent="سجّل تاني";st.textContent=e.message;return}
      if(screen!==my)return;if(c.onset==null){state=0;b.disabled=false;b.className="main";b.textContent="سجّل تاني";st.textContent="مسمعتش صوت.";return}
      work("بفكر في الرد",()=>ask(COACH,[{text:profile()+`\nROLE-PLAY. Scene: ${t.scene_ar}. You play: ${t.role}. Learner goal: ${t.goal_ar}. Conversation so far:\n${log.map(m=>m.who+": "+m.t).join("\n")}\nThe learner's reply is the audio. Stay in character, push back realistically, ${turns+1>=n.turns?"bring the conversation to a close":"end with something that needs an answer"}. 1-3 spoken sentences at their level. fix = one most useful correction or null.\nJSON: {"heard":"exact learner words","reply":"","fix":{"wrong":"","right":""}}`},{inline_data:{mime_type:"audio/wav",data:c.wav}}],o=>o.reply),o=>{log.push({who:"me",t:String(o.heard||"...")},{who:"coach",t:String(o.reply)});fix=o.fix;turns++;turns>=n.turns?end():turn()})};
-   b.onclick=async()=>{if(state===2)return stop();if(state)return;state=1;speechSynthesis&&speechSynthesis.cancel();b.disabled=true;try{await recStart()}catch(e){if(screen!==my)return;state=0;b.disabled=false;st.textContent=e.message;return}if(screen!==my)return recKill();state=2;b.disabled=false;b.className="rec";b.textContent="اتكلم دلوقتي. اضغط لما تخلص";const t0=Date.now();tick=setInterval(()=>{if(screen!==my)return clearInterval(tick);const s=(Date.now()-t0)/1000;st.textContent=Math.floor(s)+" / 45 ثانية";if(s>=45)stop()},250)};
+   b.onclick=async()=>{if(state===2)return stop();if(state)return;state=1;hushed();b.disabled=true;try{await recStart()}catch(e){if(screen!==my)return;state=0;b.disabled=false;st.textContent=e.message;return}if(screen!==my)return recKill();state=2;b.disabled=false;b.className="rec";b.textContent="اتكلم دلوقتي. اضغط لما تخلص";const t0=Date.now();tick=setInterval(()=>{if(screen!==my)return clearInterval(tick);const s=(Date.now()-t0)/1000;st.textContent=Math.floor(s)+" / 45 ثانية";if(s>=45)stop()},250)};
   };
   const end=()=>work("بقيّم المحادثة",()=>judge("talk",[{target:"conversation",text:log.map(m=>m.who+": "+m.t).join("\n")}]),o=>result("محادثة","talk",[],[],o,done,pct));
   turn();
@@ -469,13 +516,13 @@ function setup(){
  <div class="card"><h2>مفتاح Gemini</h2><p class="mut">هاته مجانًا من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc)">Google AI Studio</a>. بيتحفظ على الجهاز ده بس. في الباقة المجانية جوجل بتستخدم البيانات لتحسين منتجاتها، فمتقولش معلومات حساسة.</p><label for="k">المفتاح</label><input id="k" type="password" dir="ltr" autocomplete="off" value="${esc(S.apiKey)}">
  <label for="mi">مدة الجلسة</label><select id="mi">${[15,30,60].map(x=>`<option value="${x}" ${S.minutes===x?"selected":""}>${x} دقيقة</option>`).join("")}</select>
  <label for="tp">مواضيع تهمك</label><input id="tp" value="${esc(S.topics)}">
- <label class="check"><input type="checkbox" id="qt" ${S.quiet?"checked":""}><span>وضع هادي: اقرا النص بدل ما تسمعه</span></label><button class="full" id="vt" style="margin:0 0 8px">جرّب صوت التمارين</button><p id="vs" class="mut" role="status"></p><button class="main" id="sv">احفظ</button></div>
+ <label class="check"><input type="checkbox" id="qt" ${S.quiet?"checked":""}><span>وضع هادي: اقرا النص بدل ما تسمعه</span></label><button class="full" id="vt" style="margin:0 0 8px">جرّب صوت التمارين</button><p class="mut" data-vox></p><p id="vs" class="mut" role="status"></p><button class="main" id="sv">احفظ</button></div>
  <div class="card"><h2>التنبيهات</h2><p class="mut">لو مخلصتش جلسة النهارده، هيوصلك لحد 3 تنبيهات، بين كل واحد والتاني ساعة ونص. أول ما تخلص بيتلغوا.</p>
  <label class="check"><input type="checkbox" id="ro" ${R.on?"checked":""}><span>شغّل التنبيهات</span></label><label for="rt">أول تنبيه الساعة</label><input id="rt" type="time" value="${esc(R.time)}">
  <div id="nt" ${R.on?"":"hidden"}><p>نزّل تطبيق <b dir="ltr">ntfy</b> من App Store، واسمحله بالإشعارات، واضغط + وحط الاسم ده:</p><p class="en"><b id="tn" style="user-select:all;-webkit-user-select:all;overflow-wrap:anywhere">${esc(R.topic)}</b></p><div class="row"><button id="cp">انسخ الاسم</button><button id="tt">جرّب تنبيه</button></div></div><p id="rs" class="mut" role="status" style="margin-top:8px"></p></div>
  <div class="card"><h2>نسخة احتياطية</h2><p class="mut">تقدمك محفوظ على الموبايل بس. خد نسخة كل أسبوع.</p><div class="row"><button id="ex">احفظ نسخة</button><button id="im">رجّع نسخة</button></div><input type="file" id="f" accept=".json,application/json" hidden></div>`);
  const note=(t,bad)=>{$("#m").innerHTML=`<div class="${bad?"err":"card good"}">${esc(t)}</div>`;window.scrollTo(0,0)};
- on("#b",home);on("#vt",async()=>{const e=$("#vs");e.textContent="المفروض تسمع جملة إنجليزي دلوقتي...";const ok=await speak("Hello! If you can hear this sentence, the sound is working.");if(e.isConnected)e.textContent=ok?"لو مسمعتش حاجة، علّي الصوت واقفل الوضع الصامت. ولو فضل ساكت، شغّل الوضع الهادي.":"الصوت مشتغلش على الجهاز. شغّل الوضع الهادي مؤقتًا."});
+ on("#b",home);on("#vt",async()=>{const e=$("#vs");e.textContent="بنجهّز الصوت. أول مرة بتاخد وقت عشان بيتحمّل.";const ok=await speak("Hello! If you can hear this sentence, the sound is working.");if(e.isConnected)e.textContent=ok?"الجملة اتقالت. لو مسمعتهاش، علّي الصوت وافصل البلوتوث.":why()});
  on("#sv",async()=>{const old=S.apiKey,k=$("#k").value.trim();S.minutes=+$("#mi").value;S.topics=$("#tp").value.trim()||S.topics;S.quiet=$("#qt").checked;if(!k)return note("حط المفتاح الأول.",1);$("#sv").disabled=true;S.apiKey=k;S.cool={};const my=screen;try{await models(true);save();if(screen===my)home()}catch(e){S.apiKey=old;save();if(screen===my){$("#sv").disabled=false;note(e.message||"جرّب تاني.",1)}}});
  const rs=t=>{const e=$("#rs");if(e)e.textContent=t};
  $("#ro").onchange=async e=>{R.on=e.target.checked;if(R.on&&!R.topic)R.topic="coach-"+[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,"0")).join("");save();$("#nt").hidden=!R.on;$("#tn").textContent=R.topic;if(!R.on){await stopReminders();rs("التنبيهات وقفت.")}else rs(await sync()?"التنبيهات اتظبطت.":"التنبيهات متظبطتش. اتأكد من النت.")};
@@ -487,7 +534,7 @@ function setup(){
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-home();sync();
+home();sync();if(S.apiKey&&!S.quiet)setTimeout(()=>voice().catch(()=>{}),800);
 </script>
 </body>
 </html>
