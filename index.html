@@ -211,16 +211,18 @@ function playClip(src,tick){return new Promise(res=>{hushed();mode("playback");e
 
 /* English voice that runs inside the page: Piper "kristin" (public-domain data), downloaded once then cached */
 const PID={" ": 3, "!": 4, "\"": 150, "#": 149, "$": 2, "'": 5, "(": 6, ")": 7, ",": 8, "-": 9, ".": 10, "0": 130, "1": 131, "2": 132, "3": 133, "4": 134, "5": 135, "6": 136, "7": 137, "8": 138, "9": 139, ":": 11, ";": 12, "?": 13, "X": 156, "^": 1, "_": 0, "a": 14, "b": 15, "c": 16, "d": 17, "e": 18, "f": 19, "g": 154, "h": 20, "i": 21, "j": 22, "k": 23, "l": 24, "m": 25, "n": 26, "o": 27, "p": 28, "q": 29, "r": 30, "s": 31, "t": 32, "u": 33, "v": 34, "w": 35, "x": 36, "y": 37, "z": 38, "æ": 39, "ç": 40, "ð": 41, "ø": 42, "ħ": 43, "ŋ": 44, "œ": 45, "ǀ": 46, "ǁ": 47, "ǂ": 48, "ǃ": 49, "ɐ": 50, "ɑ": 51, "ɒ": 52, "ɓ": 53, "ɔ": 54, "ɕ": 55, "ɖ": 56, "ɗ": 57, "ɘ": 58, "ə": 59, "ɚ": 60, "ɛ": 61, "ɜ": 62, "ɞ": 63, "ɟ": 64, "ɠ": 65, "ɡ": 66, "ɢ": 67, "ɣ": 68, "ɤ": 69, "ɥ": 70, "ɦ": 71, "ɧ": 72, "ɨ": 73, "ɪ": 74, "ɫ": 75, "ɬ": 76, "ɭ": 77, "ɮ": 78, "ɯ": 79, "ɰ": 80, "ɱ": 81, "ɲ": 82, "ɳ": 83, "ɴ": 84, "ɵ": 85, "ɶ": 86, "ɸ": 87, "ɹ": 88, "ɺ": 89, "ɻ": 90, "ɽ": 91, "ɾ": 92, "ʀ": 93, "ʁ": 94, "ʂ": 95, "ʃ": 96, "ʄ": 97, "ʈ": 98, "ʉ": 99, "ʊ": 100, "ʋ": 101, "ʌ": 102, "ʍ": 103, "ʎ": 104, "ʏ": 105, "ʐ": 106, "ʑ": 107, "ʒ": 108, "ʔ": 109, "ʕ": 110, "ʘ": 111, "ʙ": 112, "ʛ": 113, "ʜ": 114, "ʝ": 115, "ʟ": 116, "ʡ": 117, "ʢ": 118, "ʦ": 155, "ʰ": 145, "ʲ": 119, "ˈ": 120, "ˌ": 121, "ː": 122, "ˑ": 123, "˞": 124, "ˤ": 146, "̃": 141, "̧": 140, "̩": 144, "̪": 142, "̯": 143, "̺": 152, "̻": 153, "β": 125, "ε": 147, "θ": 126, "χ": 127, "ᵻ": 128, "↑": 151, "↓": 148, "ⱱ": 129};
-const VURL="https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/kristin/medium/en_US-kristin-medium.onnx",VSIZE=63531507,CDN="https://cdn.jsdelivr.net/npm/";
+const VURL="https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/kristin/medium/en_US-kristin-medium.onnx",VSIZE=63531379,CDN="https://cdn.jsdelivr.net/npm/";
 const vox={state:"idle",pct:0,err:"",p:null};
-const voxText=()=>vox.state==="load"?(vox.pct<100?"بنزّل الصوت لأول مرة: "+vox.pct+"%":"بنجهّز الصوت"):vox.state==="fail"?"الصوت منزلش":"";
+const voxText=()=>vox.state==="load"?(vox.pct<100?"بنزّل الصوت لأول مرة: "+vox.pct+"%":"بنجهّز الصوت"):vox.state==="fail"?"الصوت منزلش ("+vox.err+")":"";
 const voxNote=()=>{document.querySelectorAll("[data-vox]").forEach(e=>{e.textContent=voxText()})};
 async function voiceFile(){
- let c=null;try{c=await caches.open("coach-voice-1");const h=await c.match(VURL);if(h){const b=await h.arrayBuffer();if(b.byteLength===VSIZE){vox.pct=100;voxNote();return b}await c.delete(VURL)}}catch(e){}
+ let c=null;try{c=await caches.open("coach-voice-1");const h=await c.match(VURL);if(h){const b=await h.arrayBuffer();if(b.byteLength>6e7){vox.pct=100;voxNote();return b}await c.delete(VURL)}}catch(e){}
  const r=await fetch(VURL);if(!r.ok)throw new Error("download "+r.status);
- const out=new Uint8Array(VSIZE);let n=0;const rd=r.body.getReader();
- for(;;){const{done,value}=await rd.read();if(done)break;if(n+value.length>VSIZE)throw new Error("size");out.set(value,n);n+=value.length;const q=Math.min(99,Math.floor(n/VSIZE*100));if(q!==vox.pct){vox.pct=q;voxNote()}}
- if(n!==VSIZE)throw new Error("incomplete");vox.pct=100;voxNote();
+ /* trust what the server sends; the known size only drives the percentage */
+ const parts=[];let n=0;const rd=r.body.getReader(),len=+r.headers.get("content-length")||0;
+ for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;const q=Math.min(99,Math.floor(n/VSIZE*100));if(q!==vox.pct){vox.pct=q;voxNote()}}
+ if(n<6e7||(len>6e7&&n<len))throw new Error("incomplete "+n);
+ const out=new Uint8Array(n);let o=0;for(let i=0;i<parts.length;i++){out.set(parts[i],o);o+=parts[i].length;parts[i]=null}vox.pct=100;voxNote();
  try{if(c)await c.put(VURL,new Response(out,{headers:{"Content-Type":"application/octet-stream"}}))}catch(e){}
  return out.buffer}
 const ORT=CDN+"onnxruntime-web@1.20.1/dist/";
@@ -237,7 +239,7 @@ function voice(){
   const [ph,model]=await Promise.all([import(CDN+"phonemizer@1.2.1/dist/phonemizer.js"),voiceFile()]);phon=ph.phonemize;
   wk=new Worker(URL.createObjectURL(new Blob([WK],{type:"text/javascript"})));wk.onmessage=e=>{const f=wait[e.data.id];delete wait[e.data.id];if(f)f(e.data)};wk.onerror=e=>{Object.keys(wait).forEach(k=>{wait[k]({err:"worker "+(e.message||"")});delete wait[k]})};
   await call({model},[model]);vox.state="ok";voxNote()})();
- p.catch(e=>{vox.state="fail";vox.err=String(e&&e.message||e).slice(0,120);vox.p=null;voxNote()});return p}
+ p.catch(e=>{vox.state="fail";vox.err=String(e&&e.message||e).slice(0,120);vox.p=null;vox.pct=0;voxNote()});return p}
 const made=new Map();let chain=Promise.resolve();
 const keyOf=(t,r)=>r+"|"+t,rateOf=r=>r||(S.diff.listening<40?.9:1);
 function prep(text,rate){
